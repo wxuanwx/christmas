@@ -22,10 +22,32 @@
   <canvas id="scene-canvas"></canvas>
   <div class="hud-overlay">
     <div id="live-clock" class="clock-bar"></div>
-    <div class="wishes-block">
+    <div id="wishes-block" class="wishes-block">
       <div class="wishes-title">Merry Christmas</div>
       <div class="wishes-divider"></div>
-      <div class="wishes-text">灰灰，圣诞<span class="emoji-keep">🎄</span>快乐</div>
+      <div class="wishes-row">
+        <div id="wishes-text" class="wishes-text">灰灰，圣诞<span class="emoji-keep">🎄</span>快乐</div>
+        <button id="wishes-edit-btn" class="wishes-edit-btn" type="button" title="编辑文案" aria-label="编辑文案">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </button>
+      </div>
+      <div id="wishes-editor" class="wishes-editor">
+        <input id="wishes-input" class="wishes-input" type="text" maxlength="60" placeholder="输入圣诞祝福..." aria-label="修改底部文案" />
+        <button id="wishes-save-btn" class="wishes-action-btn save" type="button" title="保存" aria-label="保存">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </button>
+        <button id="wishes-cancel-btn" class="wishes-action-btn cancel" type="button" title="取消" aria-label="取消">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
   <script type="module">
@@ -3450,6 +3472,89 @@
     }
     updateClockText();
     const clockTimer = setInterval(updateClockText, 1000);
+
+    const WISH_STORAGE_KEY = 'christmas_bottom_wish_v1';
+    const DEFAULT_WISH_TEXT = '灰灰，圣诞🎄快乐';
+    const wishesBlockEl = document.getElementById('wishes-block');
+    const wishesTextEl = document.getElementById('wishes-text');
+    const wishesEditBtn = document.getElementById('wishes-edit-btn');
+    const wishesEditorEl = document.getElementById('wishes-editor');
+    const wishesInputEl = document.getElementById('wishes-input');
+    const wishesSaveBtn = document.getElementById('wishes-save-btn');
+    const wishesCancelBtn = document.getElementById('wishes-cancel-btn');
+
+    let currentWishText = DEFAULT_WISH_TEXT;
+    try {
+      const savedWish = localStorage.getItem(WISH_STORAGE_KEY);
+      if (savedWish && savedWish.trim()) {
+        currentWishText = savedWish.trim();
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    function renderWishText(targetEl, rawText) {
+      targetEl.textContent = '';
+      const emojiRegex = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu;
+      let lastIndex = 0;
+      for (const match of rawText.matchAll(emojiRegex)) {
+        if (match.index > lastIndex) {
+          targetEl.appendChild(document.createTextNode(rawText.slice(lastIndex, match.index)));
+        }
+        const span = document.createElement('span');
+        span.className = 'emoji-keep';
+        span.textContent = match[0];
+        targetEl.appendChild(span);
+        lastIndex = match.index + match[0].length;
+      }
+      if (lastIndex < rawText.length) {
+        targetEl.appendChild(document.createTextNode(rawText.slice(lastIndex)));
+      }
+    }
+
+    renderWishText(wishesTextEl, currentWishText);
+
+    function openWishEditor() {
+      wishesInputEl.value = currentWishText;
+      wishesBlockEl.classList.add('is-editing');
+      wishesInputEl.focus();
+      wishesInputEl.select();
+    }
+
+    function closeWishEditor(save) {
+      if (!wishesBlockEl.classList.contains('is-editing')) return;
+      if (save) {
+        const nextText = wishesInputEl.value.trim();
+        if (nextText) {
+          currentWishText = nextText;
+          renderWishText(wishesTextEl, currentWishText);
+          try {
+            localStorage.setItem(WISH_STORAGE_KEY, currentWishText);
+          } catch {
+            // ignore storage errors
+          }
+        }
+      }
+      wishesBlockEl.classList.remove('is-editing');
+    }
+
+    wishesEditBtn.addEventListener('click', openWishEditor);
+    wishesSaveBtn.addEventListener('click', () => closeWishEditor(true));
+    wishesCancelBtn.addEventListener('click', () => closeWishEditor(false));
+    wishesInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        closeWishEditor(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeWishEditor(false);
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (wishesBlockEl.classList.contains('is-editing') && !wishesEditorEl.contains(e.target)) {
+        closeWishEditor(true);
+      }
+    });
 
     const clock = new THREE.Clock();
     let rafId = 0;
